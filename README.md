@@ -1,4 +1,4 @@
-# Human-in-the-Loop Incident Triage
+# AI-Assisted Incident Triage with Reporter Clarification
 
 This project explores a way to improve incident reports before they reach the incident-management and engineering teams. When an initial Slack report is vague, responders may not know how many people or services are affected, whether a workaround exists, or how urgent the issue is. That uncertainty can lead to unnecessary callouts and slow down the response to incidents that do need immediate attention.
 
@@ -6,12 +6,12 @@ The workflow asks the reporter for impact details in Slack, summarizes the threa
 
 ## Example workflow
 
-![n8n AI-assisted incident triage workflow; the diagram uses the original Human-in-the-Loop label](n8n_workflow.jpg)
+![n8n AI-assisted incident triage workflow](n8n_workflow.jpg)
 
 The image above shows the n8n workflow represented by [`Incident Triage.json`](Incident%20Triage.json).
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the current component and data-flow design, plus possible extensions.
 
-Although the diagram labels this as “Human-in-the-Loop,” the human role in this version is limited to the reporter answering clarification questions. The model then makes the final severity assessment, and a HIGH result automatically receives an `@here` alert. There is no responder approval gate, so this is more precisely described as **AI-assisted triage with reporter clarification**, not human-approved triage.
+The human contribution in this version is limited to the reporter answering clarification questions. The model then makes the final severity assessment, and a HIGH result automatically receives an `@here` alert. There is no responder approval gate, so this is more precisely described as **AI-assisted triage with reporter clarification**, not human-approved triage.
 
 ## How it works
 
