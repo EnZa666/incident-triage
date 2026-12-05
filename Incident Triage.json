@@ -1,0 +1,666 @@
+{
+  "name": "Triage — Start",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://slack.com/api/conversations.replies",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "channel",
+              "value": "={{ $json.channel }}"
+            },
+            {
+              "name": "ts",
+              "value": "={{ $json.thread_ts }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ef22b781-59b6-46f4-ac53-b6123c0d799c",
+      "name": "Fetch Thread Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        480
+      ],
+      "credentials": {
+        "slackApi": {
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an internal IT incident commander. Read the chronological Slack thread transcript below and determine the final incident severity.\n\nSTRICT RULES:\n- Base your Root Cause / Impact ONLY on the actual system mentioned in the thread (do NOT invent issues about Slack itself).\n- Start your reply with the exact line: SEVERITY: HIGH (or SEVERITY: MEDIUM or SEVERITY: LOW)\n\nFormat your reply cleanly:\nSEVERITY: [HIGH/MEDIUM/LOW]\n*Root Cause / Impact:* [1–2 factual sentences summarizing the actual service affected, user count, start time, and lack of workaround]\n*Final Action Plan:* [1–2 concrete steps for the internal engineering team]\n\nThread Transcript:\n{{ $json.messages.map((m, i) => `Message ${i + 1}: ${m.text}`).join('\\n\\n') }}\n\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1296,
+        480
+      ],
+      "id": "121bc8e5-7686-4727-b79a-fe9b564b90ed",
+      "name": "Final Severity Assessment"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9499f47f-2187-41b1-8fdc-669d5af804d0",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "SEVERITY: HIGH",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1648,
+        480
+      ],
+      "id": "a91220e8-e2de-46cf-b2c4-67b817ab6093",
+      "name": "Severity HIGH?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c13ace3b-7025-4ed4-8e20-b00f877ada39",
+              "leftValue": "={{ $json.thread_ts }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "b992433b-e125-40ae-b62f-d61a39e059bb",
+              "leftValue": "={{ $json.bot_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "87f4b46c-236c-4485-8ad4-3bb3988db23e",
+              "leftValue": "={{ $json.subtype }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        624,
+        480
+      ],
+      "id": "d07fc452-7f9c-4cfc-8db1-398c5d78e2b8",
+      "name": "Valid Human Thread Reply?"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "your-incident-channel"
+        },
+        "text": "=✅ *Final Incident Triage Complete*\n\n{{ $json.text }}",
+        "otherOptions": {
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Valid Human Thread Reply?').item.json.thread_ts }}"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        688
+      ],
+      "id": "7daa00d4-d835-4864-820f-5c094f81d567",
+      "name": "Post Standard Triage",
+      "credentials": {
+        "slackApi": {
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "your-incident-channel"
+        },
+        "text": "=🚨 *HIGH SEVERITY INCIDENT ESCALATED* <!here>\n\n{{ $json.text }}",
+        "otherOptions": {
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "=• {{ $('Valid Human Thread Reply?').item.json.thread_ts }}"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        464
+      ],
+      "id": "52ad9ee5-2c23-4b60-ab83-8d3499604677",
+      "name": "Escalate High Severity",
+      "credentials": {
+        "slackApi": {
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "trigger": [
+          "reaction_added",
+          "message"
+        ],
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "your-incident-channel"
+        },
+        "options": {}
+      },
+      "id": "64b74def-2b74-43eb-9790-107c19f31c06",
+      "name": "On Slack Event",
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        176,
+        272
+      ],
+      "credentials": {
+        "slackApi": {
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4a3aed09-3836-49ed-a295-ed3ccd1f83f3",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "=reaction_added",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        368,
+        272
+      ],
+      "id": "eaffc5a1-c8cd-446b-9d19-55ea94ed23e7",
+      "name": "Reaction vs. Thread Reply"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a senior IT incident triage assistant. Do NOT give a final recommendation yet. Instead, give a 1-sentence preliminary assessment and ask 3 short clarifying questions to confirm the real impact.\n\nUse this exact format:\n*Initial Assessment:* [Preliminary Severity: HIGH/MEDIUM/LOW] — [1-sentence summary]\n*Clarifying Questions:*\n• How many users or regions are affected right now?\n• When did this start, and was anything deployed recently?\n• Is there an active workaround, or is the service completely down?\n\n_Reply directly in this thread with your answers so I can finalize the severity._\n\nIncident Message: {{ $json.original_text }}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1312,
+        80
+      ],
+      "id": "7fbc2a89-ffc7-4dbb-a252-a867034849bc",
+      "name": "Initial Triage & Questions"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "your-incident-channel"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('On Slack Event').item.json.item.ts }}"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1856,
+        80
+      ],
+      "id": "96789d17-9c92-4de6-9217-9d713bef4dc6",
+      "name": "Ask Clarifying Questions",
+      "credentials": {
+        "slackApi": {
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "97d10c10-ae07-4663-b353-9084421f1bc7",
+              "leftValue": "={{ ($json.messages || []).map(m => m.text).join(' ') }}",
+              "rightValue": "=SEVERITY:",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        1072,
+        480
+      ],
+      "id": "47fd01a1-0f47-49b8-8e16-db5a193cd65e",
+      "name": "Not Already Triaged?"
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        288
+      ],
+      "id": "94aea964-e89a-4c56-9a2e-f76199b309ef",
+      "name": "Ollama - Initial Triage",
+      "credentials": {
+        "ollamaApi": {
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        704
+      ],
+      "id": "9d1c6699-d269-4603-b5a8-770b3154315e",
+      "name": "Ollama - Final Severity",
+      "credentials": {
+        "ollamaApi": {
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Incident Acknowledged').item.json;\nconst msg = ($json.messages ?? [])[0] ?? {};\n\nreturn [{\n  json: {\n    thread_ts: base.ts,\n    channel: base.channel,\n    reporter: base.reporter,\n    original_text: msg.text ?? ''\n  }\n}];"
+      },
+      "id": "eb7547db-c895-48f4-80d9-2beaa4244be8",
+      "name": "Normalize Incident Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# Human-in-the-Loop AI Incident Triage\n**Problem:** Vague Slack incident reports delay root-cause triage.\n**Solution:** Event-driven Slack bot using a 100% self-hosted local LLM (Ollama) — zero sensitive incident data leaves the infrastructure.\n",
+        "height": 144,
+        "width": 672
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        -240
+      ],
+      "id": "1ca730ec-bc7a-42d8-b930-642958acbc0d",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## 1. Reaction Trigger & Clarifying Questions",
+        "height": 384,
+        "width": 1568
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        528,
+        16
+      ],
+      "id": "5a0d30e7-bbef-46a7-b6be-a45abf439479",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## 2. Thread Context Analysis, Loop Guard & Severity Routing\n",
+        "height": 512,
+        "width": 1568
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        528,
+        416
+      ],
+      "id": "a71202da-583c-413b-8144-cb8e52125ece",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "url": "https://slack.com/api/conversations.replies",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "channel",
+              "value": "={{ $json.channel }}"
+            },
+            {
+              "name": "ts",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8553c1b6-8c03-4207-985e-4e7b162ac17f",
+      "name": "Get Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        80
+      ],
+      "credentials": {
+        "slackApi": {
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $json;\nconst ev = j.event ?? j;\nconst item = ev.item ?? {};\nif (ev.reaction !== 'ticket') return [];\nreturn [{ json: { channel: item.channel, ts: item.ts, reporter: ev.user, reaction: ev.reaction } }];"
+      },
+      "id": "fa7430cc-4eb1-45c7-b7a0-37a600de65a9",
+      "name": "Incident Acknowledged",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        80
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Fetch Thread Context": {
+      "main": [
+        [
+          {
+            "node": "Not Already Triaged?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Severity Assessment": {
+      "main": [
+        [
+          {
+            "node": "Severity HIGH?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Severity HIGH?": {
+      "main": [
+        [
+          {
+            "node": "Escalate High Severity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Standard Triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Human Thread Reply?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Thread Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On Slack Event": {
+      "main": [
+        [
+          {
+            "node": "Reaction vs. Thread Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reaction vs. Thread Reply": {
+      "main": [
+        [
+          {
+            "node": "Incident Acknowledged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Valid Human Thread Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initial Triage & Questions": {
+      "main": [
+        [
+          {
+            "node": "Ask Clarifying Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Already Triaged?": {
+      "main": [
+        [
+          {
+            "node": "Final Severity Assessment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama - Initial Triage": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Initial Triage & Questions",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama - Final Severity": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Final Severity Assessment",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Incident Payload": {
+      "main": [
+        [
+          {
+            "node": "Initial Triage & Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Report": {
+      "main": [
+        [
+          {
+            "node": "Normalize Incident Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Acknowledged": {
+      "main": [
+        [
+          {
+            "node": "Get Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "bd47ef4c-18fe-4227-997a-9bac467bb5bb",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "id": "2itBMh5a1VzXTyMK",
+  "tags": []
+}
