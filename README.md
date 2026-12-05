@@ -2,14 +2,16 @@
 
 This project explores a way to improve incident reports before they reach the incident-management and engineering teams. When an initial Slack report is vague, responders may not know how many people or services are affected, whether a workaround exists, or how urgent the issue is. That uncertainty can lead to unnecessary callouts and slow down the response to incidents that do need immediate attention.
 
-The workflow gathers impact details from the reporter in Slack, summarizes the thread, and routes the resulting assessment back to the incident-management channel. Its goal is to give responders better context before escalating—not to replace human judgment.
+The workflow asks the reporter for impact details in Slack, summarizes the thread, and routes the model's assessment back to the incident-management channel. This gives responders more context, but the current flow does not ask a responder to review or approve the final severity before routing.
 
 ## Example workflow
 
-![n8n Human-in-the-Loop AI Incident Triage workflow](n8n_workflow.jpg)
+![n8n AI-assisted incident triage workflow; the diagram uses the original Human-in-the-Loop label](n8n_workflow.jpg)
 
 The image above shows the n8n workflow represented by [`Incident Triage.json`](Incident%20Triage.json).
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the current component and data-flow design, plus possible extensions.
+
+Although the diagram labels this as “Human-in-the-Loop,” the human role in this version is limited to the reporter answering clarification questions. The model then makes the final severity assessment, and a HIGH result automatically receives an `@here` alert. There is no responder approval gate, so this is more precisely described as **AI-assisted triage with reporter clarification**, not human-approved triage.
 
 ## How it works
 
@@ -20,7 +22,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the current component and data-flow d
    - Is there a workaround, or is the service completely down?
 3. **Wait for a human reply:** A human reply in the thread triggers the follow-up flow. Bot messages and non-thread messages are filtered out.
 4. **Review the thread:** The workflow fetches the conversation, skips threads that already contain a severity assessment, and asks the model to assess severity using the thread context. The prompt asks it to report the affected service, user count, start time, workaround status, and suggested engineering actions.
-5. **Route the summary:** A HIGH assessment is posted back to the thread with a high-severity alert and an `@here` mention. Other assessments are posted as standard triage results without that high-severity mention.
+5. **Route the summary automatically:** The model's HIGH assessment is posted back to the thread with a high-severity alert and an `@here` mention. Other assessments are posted as standard triage results without that high-severity mention. A human responder does not approve this decision in the current flow.
 
 ## Intended Jira handoff
 
@@ -41,5 +43,5 @@ The workflow is a starting point for a broader incident-management assistant. Th
 
 - The workflow uses Slack events and messages for intake, clarification, and status updates.
 - Both language-model steps use Ollama with `llama3.2:latest`. The workflow is designed to keep incident text within the self-hosted environment; this depends on configuring and operating the integrations as intended.
-- The model's severity assessment is an aid, not a guarantee or a substitute for an incident team's severity policy. Review the assessment and routing criteria before using this for operational decisions.
+- The model's severity assessment and routing are automatic; they are not reviewed or approved by an incident responder in this workflow. The assessment is not a guarantee or a substitute for an incident team's severity policy. Add a responder review/approval step before escalation if human authorization is required.
 - The public workflow export is inactive and uses placeholders for workspace-specific Slack channel and credential references. Configure the channel and Slack/Ollama credentials in your n8n instance before running it; the export contains no credential secret values.
